@@ -1,0 +1,196 @@
+
+
+duplicates drop  stkcd  year,force
+xtset stkcd year
+
+global xlist "Lev Tang Roa TQ size Dual Ins Indboard " 
+
+
+winsor2    NOV1  NOV2   Lev Tang Roa TQ size Dual Ins Indboard , replace cuts(1 99) trim
+
+drop if NOV1 ==.
+drop if NOV2==.
+drop if   Lev ==.
+drop if Tang ==.
+drop if Roa==.
+drop if  TQ ==.
+drop if  size==.
+
+drop if   Dual==.
+drop if  Ins  ==.
+drop if   Indboard ==.
+drop if   AIC1  ==.
+
+
+
+global xlist "Lev Tang Roa TQ size Dual Ins Indboard " 
+
+
+bysort stkcd:gen obs=_N
+drop  if obs==1
+
+sum  NOV1  NOV2     AIC1   Lev Tang Roa TQ size Dual Ins Indboard
+
+xtsum2docx  NOV1  NOV2     AIC1   Lev Tang Roa TQ size Dual Ins Indboard  using  E:\Descriptive.docx,replace obs mean(%9.3f) sd(%9.3f) min(%9.3f) median(%9.3f) max(%9.3f)  title("Table 1: Summary Statistics")
+
+
+########
+
+
+####Baseline Regression
+
+ reghdfe NOV1  AIC1 ,absorb(stkcd year ) cluster(stkcd)
+est store d1 
+ reghdfe NOV1  AIC1  $xlist ,absorb(stkcd year ) cluster(stkcd)
+est store d2 
+ reghdfe NOV2  AIC1 ,absorb(stkcd year ) cluster(stkcd)
+est store d3
+ reghdfe NOV2  AIC1  $xlist ,absorb(stkcd year ) cluster(stkcd)
+est store d4 
+outreg2 [d1 d2  d3  d4]  using zhuhuigui.xlsx ,e(all) tstat tdec(3)  bdec(3) replace
+
+
+
+####################Robustness Tests
+#############4.2.1 Alternative Measure of the Core Independent Variable
+
+ reghdfe NOV1  AIC2  $xlist ,absorb(stkcd year ) cluster(stkcd)
+est store d1 
+ reghdfe  NOV2  AIC2  $xlist ,absorb(stkcd year ) cluster(stkcd)
+est store d2
+outreg2 [d1 d2]  using AlternativeIV.xlsx ,e(all) tstat tdec(3)  bdec(3) replace
+
+#############4.2.2 Alternative Measures of the Dependent Variable
+
+ reghdfe NOV3  AIC1  $xlist ,absorb(stkcd year ) cluster(stkcd)
+est store d1 
+ reghdfe  NOV4  AIC1  $xlist ,absorb(stkcd year ) cluster(stkcd)
+est store d2
+outreg2 [d1 d2]  using AlternativeDV.xlsx ,e(all) tstat tdec(3)  bdec(3) replace
+
+
+###########4.2.3 Changing the Clustering Method
+
+
+ reghdfe NOV1  AIC1  $xlist ,absorb(stkcd year ) cluster(stkcd year )
+est store d1 
+ reghdfe NOV2  AIC1  $xlist ,absorb(stkcd year ) cluster(stkcd year )
+est store d2 
+outreg2 [d1 d2 ]  using ChangingClustering.xlsx ,e(all) tstat tdec(3)  bdec(3) replace
+
+
+
+###########4.2.4 Omitted Variables  
+
+
+reghdfe  NOV1  AIC1  $xlist  ,absorb(stkcd year ) cluster(stkcd )
+gen r_AIC1=e(r2)*1.3
+sum r_AIC1
+
+psacalc2 beta     AIC1,  delta(1)  rmax(1)
+psacalc2 delta    AIC1,  beta(0)  rmax(1)
+
+
+
+
+
+
+################5.Mechanism Analysis
+################5.1 Mechanism Analysis: Executive Innovation Awareness
+
+reghdfe NOVC AIC1  $xlist,absorb(stkcd year ) cluster(stkcd)
+est store d1 
+reghdfe   NOV1     AIC1   NOVC  $xlist  ,absorb(stkcd year ) cluster(stkcd)
+est store d2 
+reghdfe   NOV2     AIC1   NOVC  $xlist  ,absorb(stkcd year ) cluster(stkcd)
+est store d3
+
+outreg2 [d1 d2   d3]  using Mechanism1.xlsx ,e(all) tstat tdec(3)  bdec(3) replace
+
+################5.2 Mechanism Analysis:Labor Resource Misallocation
+
+
+reghdfe MIS AIC1 $xlist ,absorb(stkcd year ) cluster(stkcd)
+est store d1 
+reghdfe   NOV1     AIC1   MIS $xlist  ,absorb(stkcd year ) cluster(stkcd)
+est store d2 
+reghdfe   NOV2     AIC1   MIS  $xlist  ,absorb(stkcd year ) cluster(stkcd)
+est store d3
+
+outreg2 [d1 d2  d3 ]  using  Mechanism2.xlsx ,e(all) tstat tdec(3)  bdec(3) replace
+
+
+
+
+#########################6. Heterogeneity Analysis
+
+
+
+###################################6.1 Heterogeneity Analysis of Industry Classification
+
+reghdfe   NOV1     AIC1   $xlist  ,absorb(stkcd year) cluster(stkcd) ,if HT==1 
+est store d1
+reghdfe   NOV1     AIC1   $xlist ,absorb(stkcd year) cluster(stkcd) ,if HT==0
+est store d2
+bdiff,group(HT) model(reghdfe   NOV1     AIC1  $xlist ,absorb(stkcd year) cluster(stkcd))
+
+reghdfe  NOV2     AIC1   $xlist  ,absorb(stkcd year) cluster(stkcd) ,if HT==1 
+est store d3
+reghdfe  NOV2     AIC1  $xlist ,absorb(stkcd year) cluster(stkcd) ,if HT==0
+est store d4
+bdiff,group(HT) model(reghdfe  NOV2     AIC1  $xlist ,absorb(stkcd year) cluster(stkcd))
+outreg2 [d1 d2   d3  d4 ]  using Heterogeneity1.xlsx ,e(all) tstat tdec(3)  bdec(3) replace
+
+
+
+###################6.2 Heterogeneity Analysis of Executive Background
+
+egen  RDB_median=median(RDB)
+gen RDB_big=(RDB>RDB_median)
+reghdfe   NOV1     AIC1    $xlist  ,absorb(stkcd year) cluster(stkcd) ,if RDB_big==1 
+est store d1
+reghdfe   NOV1     AIC1    $xlist ,absorb(stkcd year) cluster(stkcd) ,if RDB_big==0
+est store d2
+bdiff,group(RDB_big) model(reghdfe   NOV1     AIC1   $xlist ,absorb(stkcd year) cluster(stkcd))
+
+reghdfe  NOV2     AIC1    $xlist  ,absorb(stkcd year) cluster(stkcd) ,if RDB_big==1 
+est store d3
+reghdfe  NOV2     AIC1  $xlist ,absorb(stkcd year) cluster(stkcd) ,if RDB_big==0
+est store d4
+bdiff,group(RDB_big) model(reghdfe  NOV2     AIC1  $xlist ,absorb(stkcd year) cluster(stkcd))
+outreg2 [d1 d2   d3  d4 ]  using Heterogeneity2.xlsx ,e(all) tstat tdec(3)  bdec(3) replace
+
+
+####################6.3 Heterogeneity Analysis of Organizational Inertia
+egen  OI_median=median(OI)
+gen  OI_big=(OI>OI_median)
+reghdfe   NOV1     AIC1    $xlist  ,absorb(stkcd year) cluster(stkcd) ,if OI_big==1 
+est store d1
+reghdfe   NOV1     AIC1    $xlist ,absorb(stkcd year) cluster(stkcd) ,if OI_big==0
+est store d2
+bdiff,group(OI_big) model(reghdfe   NOV1     AIC1   $xlist ,absorb(stkcd year) cluster(stkcd))
+
+reghdfe  NOV2     AIC1    $xlist  ,absorb(stkcd year) cluster(stkcd) ,if OI_big==1 
+est store d3
+reghdfe  NOV2     AIC1   $xlist ,absorb(stkcd year) cluster(stkcd) ,if OI_big==0
+est store d4
+bdiff,group(OI_big) model(reghdfe  NOV2     AIC1   $xlist ,absorb(stkcd year) cluster(stkcd))
+outreg2 [d1 d2   d3  d4 ]  using Heterogeneity3.xlsx ,e(all) tstat tdec(3)  bdec(3) replace
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
